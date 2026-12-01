@@ -30,10 +30,10 @@ function groupThousands(whole) {
   return out
 }
 
-// 1545 -> "1.545"; 1522.8 -> "1.522,80". Hand-rolled rather than
-// toLocaleString because QML's JS locale follows the system locale, which is
-// not es-AR on most machines — the separators would come out swapped, which
-// is exactly the error this widget must never make.
+// 1545 -> "1.545"; 1522.8 -> "1.522,80", whatever the shell language.
+// Omarchy has no Argentine Spanish, and es-MX or English would write
+// "1,545", which an Argentine reads as one peso and change. These are
+// Argentine rates for Argentine readers, so they keep Argentine separators.
 function formatPesos(value, decimals) {
   var n = Number(value)
   if (!isFinite(n)) return "—"
