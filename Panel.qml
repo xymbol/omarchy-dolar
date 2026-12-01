@@ -142,13 +142,24 @@ Panel {
   readonly property var barEntry: Model.findMarket(rates, root.market)
   readonly property string pillText: Model.pillValue(barEntry, root.showSide)
   readonly property var rows: Model.orderRates(rates, root.visibleMarkets)
-  readonly property string updatedAt: Model.lastUpdated(rates)
+  // The time follows the Omarchy language rather than the system locale,
+  // which only catches up at the next login.
+  readonly property string updatedAt: {
+    var d = Model.lastUpdated(rates)
+    return d ? d.toLocaleTimeString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat) : ""
+  }
   readonly property var brechaValue: Model.brecha(rates, root.market)
   // Prefix shown on the pill: the market name, or the configured glyph.
-  readonly property string label: Model.pillPrefix(Model.plainText(setting("icon", "")), root.barEntry)
-  readonly property string tooltipLabel: barEntry
-    ? "Dólar " + barEntry.nombre + (updatedAt ? " · " + updatedAt : "")
-    : "Dólar"
+  readonly property string icon: Model.plainText(setting("icon", ""))
+  readonly property string label: icon !== "" ? icon : (barEntry ? marketName(barEntry.market) : strings.t("dollar"))
+  readonly property string title: barEntry ? strings.t("dollar.market").arg(marketName(barEntry.market)) : strings.t("dollar")
+  readonly property string tooltipLabel: title + (updatedAt ? " · " + updatedAt : "")
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
+  function marketName(market) {
+    return strings.t(Model.marketKey(market), market)
+  }
 
   function open() {
     root.cursorIndex = root.indexOfMarket(root.market)
@@ -256,7 +267,7 @@ Panel {
             spacing: Style.space(2)
 
             Text {
-              text: root.barEntry ? "Dólar " + root.barEntry.nombre : "Dólar"
+              text: root.title
               textFormat: Text.PlainText
               color: root.fgDim
               font.family: root.fontName
@@ -283,7 +294,7 @@ Panel {
             visible: root.showBrecha && root.market !== "oficial" && root.brechaValue !== null
 
             Text {
-              text: "brecha"
+              text: strings.t("brecha")
               textFormat: Text.PlainText
               color: root.fgDim
               font.family: root.fontName
@@ -346,7 +357,7 @@ Panel {
               anchors.left: parent.left
               anchors.leftMargin: Style.space(16)
               anchors.verticalCenter: parent.verticalCenter
-              text: row.modelData.nombre
+              text: root.marketName(row.modelData.market)
               textFormat: Text.PlainText
               color: row.underCursor ? Style.hoverStateColor(root.fg, Commons.Color.accent)
                                      : (row.isActive ? Commons.Color.accent : root.fgDim)
@@ -381,10 +392,10 @@ Panel {
             anchors.left: parent.left
             anchors.leftMargin: Style.space(16)
             text: {
-              if (root.rates.length === 0) return root.offline ? "sin conexión" : "cargando…"
-              if (root.offline) return "sin conexión · último dato " + root.updatedAt
-              if (root.fromCache) return "último dato " + root.updatedAt
-              return "actualizado " + root.updatedAt
+              if (root.rates.length === 0) return root.offline ? strings.t("offline") : strings.t("loading")
+              if (root.offline) return strings.t("offline.lastRate").arg(root.updatedAt)
+              if (root.fromCache) return strings.t("lastRate").arg(root.updatedAt)
+              return strings.t("updated").arg(root.updatedAt)
             }
             textFormat: Text.PlainText
             color: root.fgDim
@@ -395,13 +406,13 @@ Panel {
 
           // The column hint is decorative; a status message is not. Hide it
           // rather than let the two collide, which they do as soon as the
-          // footer says anything longer than "actualizado HH:MM".
+          // footer says anything longer than "updated HH:MM".
           Text {
             anchors.right: parent.right
             anchors.rightMargin: Style.space(16)
             anchors.baseline: footer.baseline
             visible: !root.offline && !root.fromCache
-            text: "compra / venta"
+            text: strings.t("columns")
             textFormat: Text.PlainText
             color: root.fgDim
             font.family: root.fontName

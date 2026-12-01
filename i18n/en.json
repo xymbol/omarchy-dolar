@@ -1,0 +1,18 @@
+{
+  "dollar": "Dollar",
+  "dollar.market": "%1 dollar",
+  "market.blue": "Blue",
+  "market.oficial": "Official",
+  "market.tarjeta": "Card",
+  "market.bolsa": "MEP",
+  "market.contadoconliqui": "CCL",
+  "market.cripto": "Crypto",
+  "market.mayorista": "Wholesale",
+  "brecha": "gap",
+  "columns": "buy / sell",
+  "loading": "loading…",
+  "offline": "offline",
+  "offline.lastRate": "offline · last rate %1",
+  "lastRate": "last rate %1",
+  "updated": "updated %1"
+}

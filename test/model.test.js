@@ -113,6 +113,16 @@ test("next market wraps both ways", () => {
 })
 
 test("last updated is the newest stamp", () => {
-  const d = Model.lastUpdated(Model.parseRates(payload))
-  assert.ok(d)
+  assert.equal(Model.lastUpdated(Model.parseRates(payload)).toISOString(), "2026-12-01T19:57:00.000Z")
+  assert.equal(Model.lastUpdated([]), null)
+})
+
+test("market names come from the catalogs", () => {
+  const en = require("../i18n/en.json")
+  const es = require("../i18n/es.json")
+  for (const market of Model.MARKET_ORDER) {
+    assert.ok(en[Model.marketKey(market)], market)
+    assert.ok(es[Model.marketKey(market)], market)
+  }
+  assert.deepEqual(Object.keys(es).sort(), Object.keys(en).sort())
 })

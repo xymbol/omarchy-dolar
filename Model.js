@@ -7,33 +7,17 @@
 // wholesale rate nobody uses in conversation — last.
 var MARKET_ORDER = ["blue", "oficial", "tarjeta", "bolsa", "contadoconliqui", "cripto", "mayorista"]
 
-// Short labels. dolarapi's own `nombre` field is wildly uneven in length
-// ("Blue" next to "Contado con liquidación") and blows out the panel column,
-// so the widely-used abbreviations are hardcoded instead.
-// Keys are dolarapi's `market` values verbatim - data, not identifiers.
-// Do not anglicise them or the lookup silently falls through.
-var MARKET_LABELS = {
-  blue: "Blue",
-  oficial: "Oficial",
-  tarjeta: "Tarjeta",
-  bolsa: "MEP",
-  contadoconliqui: "CCL",
-  cripto: "Cripto",
-  mayorista: "Mayorista"
-}
-
-function labelForMarket(market) {
-  return MARKET_LABELS[market] || String(market || "")
+// Names come from the plugin's catalogs, not dolarapi's Spanish-only
+// `nombre`. The key is dolarapi's market id verbatim; translating it breaks
+// the lookup.
+function marketKey(market) {
+  return "market." + market
 }
 
 // Strip what QML's AutoText would parse as rich text. Every string that
 // reaches a Text element from shell.json goes through here first.
 function plainText(value) {
   return String(value === null || value === undefined ? "" : value).replace(/[<>&]/g, "")
-}
-
-function pad2(n) {
-  return (n < 10 ? "0" : "") + n
 }
 
 function groupThousands(whole) {
@@ -93,7 +77,6 @@ function normalizeRates(data) {
     if (!/^[a-z]{1,32}$/.test(market) || !isFinite(venta) || findMarket(out, market)) continue
     out.push({
       market: market,
-      nombre: labelForMarket(market),
       compra: isFinite(compra) ? compra : null,
       venta: venta,
       fecha: String(d.fechaActualizacion || d.fecha || "").slice(0, 40)
@@ -142,19 +125,17 @@ function formatBrecha(value) {
   return sign + formatPesos(Math.abs(value), 1) + " %"
 }
 
-// "20:58", local time, from the most recent per-market timestamp in the payload.
-// dolarapi stamps each market separately and they drift apart by hours — the
-// official stops moving at 18:00 while blue keeps ticking — so the newest one
-// is the only honest thing to label the panel with.
+// The newest per-market timestamp in the payload, as a Date, or null.
+// dolarapi stamps each market separately and they drift apart by hours (the
+// official stops moving at 18:00 while the blue keeps ticking), so the
+// newest one is the only honest thing to label the panel with.
 function lastUpdated(rateList) {
   var newest = 0
   for (var i = 0; i < (rateList ? rateList.length : 0); i++) {
     var t = Date.parse(rateList[i].fecha)
     if (isFinite(t) && t > newest) newest = t
   }
-  if (!newest) return ""
-  var d = new Date(newest)
-  return pad2(d.getHours()) + ":" + pad2(d.getMinutes())
+  return newest ? new Date(newest) : null
 }
 
 // Bar pill text. `side` picks the side: "venta" (default), "compra", or
@@ -181,13 +162,6 @@ function rowValue(entry) {
   if (!entry) return "—"
   var compra = entry.compra === null ? "—" : formatPesos(entry.compra)
   return compra + " / " + formatPesos(entry.venta)
-}
-
-// Bar prefix: the market's own name, so a pill says what it is — or the
-// configured glyph, when one is set.
-function pillPrefix(icon, entry) {
-  if (icon) return icon
-  return entry ? entry.nombre : "Dólar"
 }
 
 // ---- Persisted selection ----------------------------------------------
@@ -261,7 +235,7 @@ function nextMarket(order, current, delta) {
 if (typeof module !== "undefined") {
   module.exports = {
     MARKET_ORDER: MARKET_ORDER,
-    labelForMarket: labelForMarket,
+    marketKey: marketKey,
     plainText: plainText,
     formatPesos: formatPesos,
     parseRates: parseRates,
@@ -274,7 +248,6 @@ if (typeof module !== "undefined") {
     pillValue: pillValue,
     verticalLines: verticalLines,
     rowValue: rowValue,
-    pillPrefix: pillPrefix,
     parseState: parseState,
     withCache: withCache,
     cacheFromState: cacheFromState,
