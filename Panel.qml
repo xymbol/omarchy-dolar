@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Networking
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -221,7 +222,14 @@ Panel {
     onTriggered: if (!fetchProc.running) fetchProc.running = true
   }
 
+  // Refetch the moment NetworkManager reports full connectivity, so a slow
+  // Wi-Fi join after a resume does not leave stale numbers up until the next
+  // scheduled refresh. Restarting the timer fetches at once.
+  readonly property bool online: Networking.connectivity === NetworkConnectivity.Full
+  onOnlineChanged: if (online) refreshTimer.restart()
+
   Timer {
+    id: refreshTimer
     interval: root.refreshSeconds * 1000
     running: true
     repeat: true
