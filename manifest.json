@@ -6,6 +6,17 @@
   "author": "Adrián Mugnolo",
   "license": "MIT",
   "description": "Argentine dollar rates in the bar: blue, official, card, MEP, CCL, crypto and wholesale, with the gap against the official rate.",
+  "homepage": "https://github.com/xymbol/omarchy-dolar",
+  "repository": "https://github.com/xymbol/omarchy-dolar",
+  "keywords": [
+    "argentina",
+    "dolar",
+    "dollar",
+    "blue",
+    "peso",
+    "exchange rate",
+    "finance"
+  ],
   "kinds": [
     "bar-widget"
   ],
@@ -17,6 +28,113 @@
     "description": "Argentine dollar rate on the bar; click for every rate and the gap",
     "category": "Info",
     "allowMultiple": true,
-    "defaultSection": "right"
+    "defaultSection": "right",
+    "defaults": {
+      "market": "blue",
+      "showSide": "venta",
+      "refreshSeconds": 300,
+      "showBrecha": true,
+      "markets": [],
+      "icon": ""
+    },
+    "schema": [
+      {
+        "key": "market",
+        "type": "enum",
+        "label": "Rate",
+        "description": "The rate the bar shows until you pick another from the panel.",
+        "options": [
+          "blue",
+          "oficial",
+          "tarjeta",
+          "bolsa",
+          "contadoconliqui",
+          "cripto",
+          "mayorista"
+        ],
+        "defaultValue": "blue"
+      },
+      {
+        "key": "showSide",
+        "type": "enum",
+        "label": "Side",
+        "description": "venta (sell), compra (buy), or ambos for both.",
+        "options": [
+          "venta",
+          "compra",
+          "ambos"
+        ],
+        "defaultValue": "venta"
+      },
+      {
+        "key": "refreshSeconds",
+        "type": "integer",
+        "label": "Refresh interval (seconds)",
+        "description": "0 turns background refreshes off.",
+        "min": 0,
+        "max": 86400,
+        "step": 60,
+        "defaultValue": 300
+      },
+      {
+        "key": "showBrecha",
+        "type": "boolean",
+        "label": "Show the gap",
+        "description": "How far the rate sits above the official one.",
+        "defaultValue": true
+      },
+      {
+        "key": "markets",
+        "type": "multiselect",
+        "label": "Panel rates",
+        "description": "Filters and orders the panel rows. Empty shows them all.",
+        "noSelectionText": "All",
+        "emptyText": "No rates",
+        "options": [
+          {
+            "value": "blue",
+            "label": "Blue",
+            "description": "Informal market rate"
+          },
+          {
+            "value": "oficial",
+            "label": "Official",
+            "description": "Banco Nación"
+          },
+          {
+            "value": "tarjeta",
+            "label": "Card",
+            "description": "Official rate with the taxes on card purchases"
+          },
+          {
+            "value": "bolsa",
+            "label": "MEP",
+            "description": "Bolsa, bought through bonds"
+          },
+          {
+            "value": "contadoconliqui",
+            "label": "CCL",
+            "description": "Contado con liquidación"
+          },
+          {
+            "value": "cripto",
+            "label": "Crypto",
+            "description": "Stablecoins"
+          },
+          {
+            "value": "mayorista",
+            "label": "Wholesale",
+            "description": "Wholesale market"
+          }
+        ]
+      },
+      {
+        "key": "icon",
+        "type": "string",
+        "label": "Icon",
+        "description": "A glyph to show on the pill instead of the rate's name.",
+        "defaultValue": ""
+      }
+    ]
   }
 }
