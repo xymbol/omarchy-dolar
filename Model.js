@@ -257,3 +257,29 @@ function nextMarket(order, current, delta) {
   var n = ((i + (delta > 0 ? 1 : -1)) % order.length + order.length) % order.length
   return order[n]
 }
+
+if (typeof module !== "undefined") {
+  module.exports = {
+    MARKET_ORDER: MARKET_ORDER,
+    labelForMarket: labelForMarket,
+    plainText: plainText,
+    formatPesos: formatPesos,
+    parseRates: parseRates,
+    normalizeRates: normalizeRates,
+    findMarket: findMarket,
+    orderRates: orderRates,
+    brecha: brecha,
+    formatBrecha: formatBrecha,
+    lastUpdated: lastUpdated,
+    pillValue: pillValue,
+    verticalLines: verticalLines,
+    rowValue: rowValue,
+    pillPrefix: pillPrefix,
+    parseState: parseState,
+    withCache: withCache,
+    cacheFromState: cacheFromState,
+    selectedMarket: selectedMarket,
+    withSelection: withSelection,
+    nextMarket: nextMarket
+  }
+}

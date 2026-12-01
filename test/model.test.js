@@ -1,0 +1,118 @@
+const test = require("node:test")
+const assert = require("node:assert/strict")
+const Model = require("../Model.js")
+
+const payload = JSON.stringify([
+  { moneda: "USD", casa: "oficial", nombre: "Oficial", compra: 1590, venta: 1640, fechaActualizacion: "2026-12-01T17:00:00.000Z" },
+  { moneda: "USD", casa: "blue", nombre: "Blue", compra: 1645, venta: 1665, fechaActualizacion: "2026-12-01T19:57:00.000Z" },
+  { moneda: "USD", casa: "bolsa", nombre: "Bolsa", compra: 1652.3, venta: 1659.7, fechaActualizacion: "2026-12-01T19:57:00.000Z" },
+  { moneda: "USD", casa: "tarjeta", nombre: "Tarjeta", compra: null, venta: 2132, fechaActualizacion: "2026-12-01T17:00:00.000Z" }
+])
+
+test("parses dolarapi rows", () => {
+  const rates = Model.parseRates(payload)
+  assert.deepEqual(rates.map(r => r.market), ["oficial", "blue", "bolsa", "tarjeta"])
+  assert.equal(Model.findMarket(rates, "blue").venta, 1665)
+})
+
+test("a missing compra stays missing", () => {
+  const tarjeta = Model.findMarket(Model.parseRates(payload), "tarjeta")
+  assert.equal(tarjeta.compra, null)
+  assert.equal(Model.rowValue(tarjeta), "— / 2.132")
+})
+
+test("rejects junk instead of throwing", () => {
+  assert.deepEqual(Model.parseRates("not json"), [])
+  assert.deepEqual(Model.parseRates("{}"), [])
+  assert.deepEqual(Model.parseRates('[{"casa":"blue"}]'), [])
+  assert.deepEqual(Model.parseRates('[{"casa":"<img src=x>","venta":1}]'), [])
+})
+
+test("keeps the first of duplicate markets", () => {
+  const rates = Model.parseRates('[{"casa":"blue","venta":1},{"casa":"blue","venta":2}]')
+  assert.deepEqual(rates.map(r => r.venta), [1])
+})
+
+test("caps the row count", () => {
+  const rows = []
+  for (let i = 0; i < 100; i++) rows.push({ casa: "m" + "abcdefghij"[i % 10] + "abcdefghij"[Math.floor(i / 10)], venta: i + 1 })
+  assert.equal(Model.parseRates(JSON.stringify(rows)).length, 32)
+})
+
+test("formats pesos the Argentine way", () => {
+  assert.equal(Model.formatPesos(1545), "1.545")
+  assert.equal(Model.formatPesos(1522.8), "1.522,80")
+  assert.equal(Model.formatPesos(-1234567.891), "-1.234.567,89")
+  assert.equal(Model.formatPesos(NaN), "—")
+})
+
+test("brecha against the official rate", () => {
+  const rates = Model.parseRates(payload)
+  assert.equal(Model.formatBrecha(Model.brecha(rates, "blue")), "+1,5 %")
+  assert.equal(Model.brecha(rates, "nope"), null)
+  assert.equal(Model.formatBrecha(null), "—")
+})
+
+test("pill value follows the side", () => {
+  const blue = Model.findMarket(Model.parseRates(payload), "blue")
+  assert.equal(Model.pillValue(blue, "venta"), "1.665")
+  assert.equal(Model.pillValue(blue, "compra"), "1.645")
+  assert.equal(Model.pillValue(blue, "ambos"), "1.645 / 1.665")
+  assert.equal(Model.pillValue(null, "venta"), "")
+})
+
+test("pill keeps a missing compra missing", () => {
+  const tarjeta = Model.findMarket(Model.parseRates(payload), "tarjeta")
+  assert.equal(Model.pillValue(tarjeta, "compra"), "—")
+  assert.equal(Model.pillValue(tarjeta, "ambos"), "— / 2.132")
+  assert.equal(Model.pillValue(tarjeta, "venta"), "2.132")
+})
+
+test("vertical lines split at thousands", () => {
+  const mep = Model.findMarket(Model.parseRates(payload), "bolsa")
+  assert.deepEqual(Model.verticalLines(mep), ["1", "660"])
+  assert.deepEqual(Model.verticalLines(mep, "compra"), ["1", "652"])
+  assert.deepEqual(Model.verticalLines(null), ["—"])
+  const tarjeta = Model.findMarket(Model.parseRates(payload), "tarjeta")
+  assert.deepEqual(Model.verticalLines(tarjeta, "compra"), ["—"])
+})
+
+test("orders and filters panel rows", () => {
+  const rates = Model.parseRates(payload)
+  assert.deepEqual(Model.orderRates(rates).map(r => r.market), ["blue", "oficial", "tarjeta", "bolsa"])
+  assert.deepEqual(Model.orderRates(rates, ["tarjeta", "blue"]).map(r => r.market), ["tarjeta", "blue"])
+})
+
+test("plainText strips markup", () => {
+  assert.equal(Model.plainText('<img src="https://example.invalid/x">'), 'img src="https://example.invalid/x"')
+  assert.equal(Model.plainText(null), "")
+})
+
+test("state keeps each pill's selection and the cache", () => {
+  const rates = Model.parseRates(payload)
+  let state = Model.parseState("")
+  state = Model.withSelection(state, "blue", "bolsa")
+  state = Model.withSelection(state, "tarjeta", "oficial")
+  state = Model.withCache(state, rates, "2026-12-01T20:00:00.000Z")
+  const back = Model.parseState(JSON.stringify(state))
+  assert.equal(Model.selectedMarket(back, "blue"), "bolsa")
+  assert.equal(Model.selectedMarket(back, "tarjeta"), "oficial")
+  assert.equal(Model.selectedMarket(back, "cripto"), "cripto")
+  assert.deepEqual(Model.cacheFromState(back), rates)
+})
+
+test("state rejects tampered selections", () => {
+  const back = Model.parseState(JSON.stringify({ selection: { blue: "<b>x</b>", "../x": "oficial" } }))
+  assert.deepEqual(back.selection, {})
+})
+
+test("next market wraps both ways", () => {
+  const order = ["blue", "oficial", "tarjeta"]
+  assert.equal(Model.nextMarket(order, "tarjeta", 1), "blue")
+  assert.equal(Model.nextMarket(order, "blue", -1), "tarjeta")
+})
+
+test("last updated is the newest stamp", () => {
+  const d = Model.lastUpdated(Model.parseRates(payload))
+  assert.ok(d)
+})
