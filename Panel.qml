@@ -165,11 +165,7 @@ Panel {
     root.controller.show()
     root.refresh()
   }
-  function openFromHotkey() {
-    root.cursorIndex = root.indexOfMarket(root.market)
-    root.controller.show()
-    root.refresh()
-  }
+  function openFromHotkey() { root.open() }
   function close() { root.controller.hide() }
   function toggle() { if (root.opened) root.close(); else root.open() }
 
