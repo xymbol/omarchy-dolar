@@ -8,11 +8,12 @@
   "market.contadoconliqui": "CCL",
   "market.cripto": "Cripto",
   "market.mayorista": "Mayorista",
-  "brecha": "brecha",
   "columns": "compra / venta",
   "loading": "cargando…",
   "offline": "sin conexión",
   "offline.lastRate": "sin conexión · último dato %1",
   "lastRate": "último dato %1",
-  "updated": "actualizado %1"
+  "updated": "actualizado %1",
+  "rates": "Cotizaciones",
+  "brecha.value": "brecha %1"
 }

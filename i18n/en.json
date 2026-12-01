@@ -8,11 +8,12 @@
   "market.contadoconliqui": "CCL",
   "market.cripto": "Crypto",
   "market.mayorista": "Wholesale",
-  "brecha": "gap",
   "columns": "buy / sell",
   "loading": "loading…",
   "offline": "offline",
   "offline.lastRate": "offline · last rate %1",
   "lastRate": "last rate %1",
-  "updated": "updated %1"
+  "updated": "updated %1",
+  "rates": "Rates",
+  "brecha.value": "%1 gap"
 }

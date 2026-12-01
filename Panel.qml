@@ -23,7 +23,7 @@ Panel {
   readonly property var barIdentity: hostWidget || root
 
   readonly property color fg: root.bar ? root.bar.foreground : Commons.Color.foreground
-  readonly property color fgDim: Qt.darker(fg, 1.5)
+  readonly property color fgDim: Qt.darker(fg, 1.4)
   readonly property string fontName: root.bar ? root.bar.fontFamily : Style.font.family
 
   // The declared identity of this instance. Under allowMultiple this is what
@@ -235,6 +235,15 @@ Panel {
     onTriggered: root.refresh()
   }
 
+  // The hero's status line: when the numbers on screen are from, and whether
+  // they are live.
+  readonly property string statusText: {
+    if (root.rates.length === 0) return root.offline ? strings.t("offline") : strings.t("loading")
+    if (root.offline) return strings.t("offline.lastRate").arg(root.updatedAt)
+    if (root.fromCache) return strings.t("lastRate").arg(root.updatedAt)
+    return strings.t("updated").arg(root.updatedAt)
+  }
+
   KeyboardPanel {
     id: panel
     anchorItem: root.anchorItem
@@ -242,7 +251,7 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: keyCatcher
-    contentWidth: panel.fittedContentWidth(Style.space(300))
+    contentWidth: panel.fittedContentWidth(Style.space(340))
     contentHeight: panel.fittedContentHeight(content.implicitHeight)
 
     PanelKeyCatcher {
@@ -259,171 +268,159 @@ Panel {
       Column {
         id: content
         width: parent.width
-        spacing: Style.space(12)
+        spacing: Style.space(14)
 
-        // ---- Hero: the market this pill is configured for ----
         Item {
           width: parent.width
-          height: heroColumn.implicitHeight
+          implicitHeight: Math.max(heroIcon.implicitHeight, heroLabels.implicitHeight, heroAmount.implicitHeight)
+
+          Text {
+            id: heroIcon
+            textFormat: Text.PlainText
+            text: "\u{F0114}"
+            color: root.fg
+            font.family: root.fontName
+            font.pixelSize: Style.font.display
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+          }
 
           Column {
-            id: heroColumn
-            anchors.left: parent.left
-            anchors.leftMargin: Style.space(16)
+            id: heroLabels
+            anchors.left: heroIcon.right
+            anchors.leftMargin: Style.heroTitleInset(heroIcon.width)
+            anchors.right: heroAmount.left
+            anchors.rightMargin: Style.space(10)
+            anchors.verticalCenter: parent.verticalCenter
             spacing: Style.space(2)
 
             Text {
               text: root.title
               textFormat: Text.PlainText
-              color: root.fgDim
-              font.family: root.fontName
-              font.pixelSize: Style.font.bodySmall
-              renderType: Text.NativeRendering
-            }
-
-            Text {
-              text: root.pillText === "" ? "—" : root.pillText
-              textFormat: Text.PlainText
               color: root.fg
               font.family: root.fontName
-              font.pixelSize: Style.font.display
-              renderType: Text.NativeRendering
+              font.pixelSize: Style.font.title
+              font.bold: true
+              elide: Text.ElideRight
+              width: parent.width
             }
-          }
-
-          // Hidden when the pill is the official, where it always reads +0,0 %.
-          Column {
-            anchors.right: parent.right
-            anchors.rightMargin: Style.space(16)
-            anchors.bottom: heroColumn.bottom
-            spacing: Style.space(2)
-            visible: root.showBrecha && root.market !== "oficial" && root.brechaValue !== null
 
             Text {
-              text: strings.t("brecha")
+              text: root.statusText.toUpperCase()
               textFormat: Text.PlainText
               color: root.fgDim
               font.family: root.fontName
               font.pixelSize: Style.font.caption
-              renderType: Text.NativeRendering
-              anchors.right: parent.right
+              font.bold: true
+              font.letterSpacing: 1.2
+              elide: Text.ElideRight
+              width: parent.width
             }
+          }
+
+          Column {
+            id: heroAmount
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.space(2)
 
             Text {
-              text: Model.formatBrecha(root.brechaValue)
+              anchors.right: parent.right
+              text: root.pillText === "" ? "—" : root.pillText
+              textFormat: Text.PlainText
+              color: root.fg
+              font.family: root.fontName
+              font.pixelSize: Style.font.displayLarge
+              font.bold: true
+            }
+
+            // Hidden on the official rate, which would always read +0,0 %.
+            Text {
+              anchors.right: parent.right
+              visible: root.showBrecha && root.market !== "oficial" && root.brechaValue !== null
+              text: strings.t("brecha.value").arg(Model.formatBrecha(root.brechaValue))
               textFormat: Text.PlainText
               color: Commons.Color.accent
               font.family: root.fontName
-              font.pixelSize: Style.font.title
-              renderType: Text.NativeRendering
-              anchors.right: parent.right
+              font.pixelSize: Style.font.caption
+              font.bold: true
             }
           }
         }
 
         PanelSeparator { foreground: root.fg }
 
-        // ---- Every market dolarapi reports ----
-        Repeater {
-          model: root.rows
+        // ---- Every rate dolarapi reports ----
+        Column {
+          width: parent.width
+          spacing: Style.space(4)
 
           Item {
-            id: row
-            required property var modelData
-            required property int index
-            width: content.width
-            height: Style.space(24)
+            width: parent.width
+            implicitHeight: ratesHeader.implicitHeight
 
-            readonly property bool isActive: modelData.market === root.market
-            readonly property bool underCursor: row.index === root.cursorIndex
-
-            // Hover fill sits inside the panel's text margins so the highlight
-            // reads as a row, not as a full-bleed band.
-            Rectangle {
-              anchors.fill: parent
-              anchors.leftMargin: Style.space(8)
-              anchors.rightMargin: Style.space(8)
-              radius: Style.cornerRadius
-              color: row.underCursor ? Style.hoverFillFor(root.fg, Commons.Color.accent) : "transparent"
+            PanelSectionHeader {
+              id: ratesHeader
+              text: strings.t("rates")
+              foreground: root.fg
+              fontFamily: root.fontName
+              bottomPadding: Style.space(6)
             }
 
-            // Declared before the labels so the text paints over the fill;
-            // Text takes no input, so the whole row stays clickable.
-            MouseArea {
-              id: rowMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              // Hover drives the shared cursor instead of a separate highlight.
-              onEntered: root.cursorIndex = row.index
-              onClicked: root.selectMarket(row.modelData.market)
-            }
-
-            Text {
-              anchors.left: parent.left
-              anchors.leftMargin: Style.space(16)
-              anchors.verticalCenter: parent.verticalCenter
-              text: root.marketName(row.modelData.market)
-              textFormat: Text.PlainText
-              color: row.underCursor ? Style.hoverStateColor(root.fg, Commons.Color.accent)
-                                     : (row.isActive ? Commons.Color.accent : root.fgDim)
-              font.family: root.fontName
-              font.pixelSize: Style.font.body
-              renderType: Text.NativeRendering
-            }
-
-            Text {
+            PanelSectionHeader {
               anchors.right: parent.right
-              anchors.rightMargin: Style.space(16)
-              anchors.verticalCenter: parent.verticalCenter
-              text: Model.rowValue(row.modelData)
-              textFormat: Text.PlainText
-              color: row.underCursor ? Style.hoverStateColor(root.fg, Commons.Color.accent)
-                                     : (row.isActive ? Commons.Color.accent : root.fg)
-              font.family: root.fontName
-              font.pixelSize: Style.font.body
-              renderType: Text.NativeRendering
+              anchors.rightMargin: Style.space(10)
+              text: strings.t("columns")
+              foreground: root.fg
+              fontFamily: root.fontName
             }
           }
-        }
 
-        PanelSeparator { foreground: root.fg }
+          Repeater {
+            model: root.rows
 
-        Item {
-          width: parent.width
-          height: footer.implicitHeight
+            CursorSurface {
+              id: row
+              required property var modelData
+              required property int index
+              width: parent.width
+              implicitHeight: Style.spacing.popupRowHeight
+              foreground: root.fg
+              hasCursor: row.index === root.cursorIndex
+              current: modelData.market === root.market
 
-          Text {
-            id: footer
-            anchors.left: parent.left
-            anchors.leftMargin: Style.space(16)
-            text: {
-              if (root.rates.length === 0) return root.offline ? strings.t("offline") : strings.t("loading")
-              if (root.offline) return strings.t("offline.lastRate").arg(root.updatedAt)
-              if (root.fromCache) return strings.t("lastRate").arg(root.updatedAt)
-              return strings.t("updated").arg(root.updatedAt)
+              Text {
+                anchors.left: parent.left
+                anchors.leftMargin: Style.space(10)
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.marketName(row.modelData.market)
+                textFormat: Text.PlainText
+                color: root.fg
+                font.family: root.fontName
+                font.pixelSize: Style.font.body
+              }
+
+              Text {
+                anchors.right: parent.right
+                anchors.rightMargin: Style.space(10)
+                anchors.verticalCenter: parent.verticalCenter
+                text: Model.rowValue(row.modelData)
+                textFormat: Text.PlainText
+                color: root.fg
+                font.family: root.fontName
+                font.pixelSize: Style.font.body
+              }
+
+              // Hover moves the shared cursor rather than painting a highlight
+              // of its own, so pointer and keyboard never disagree.
+              MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onEntered: root.cursorIndex = row.index
+                onClicked: root.selectMarket(row.modelData.market)
+              }
             }
-            textFormat: Text.PlainText
-            color: root.fgDim
-            font.family: root.fontName
-            font.pixelSize: Style.font.caption
-            renderType: Text.NativeRendering
-          }
-
-          // The column hint is decorative; a status message is not. Hide it
-          // rather than let the two collide, which they do as soon as the
-          // footer says anything longer than "updated HH:MM".
-          Text {
-            anchors.right: parent.right
-            anchors.rightMargin: Style.space(16)
-            anchors.baseline: footer.baseline
-            visible: !root.offline && !root.fromCache
-            text: strings.t("columns")
-            textFormat: Text.PlainText
-            color: root.fgDim
-            font.family: root.fontName
-            font.pixelSize: Style.font.caption
-            renderType: Text.NativeRendering
           }
         }
       }
