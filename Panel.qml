@@ -164,6 +164,7 @@ Panel {
     root.cursorIndex = root.indexOfMarket(root.market)
     root.controller.show()
     root.refresh()
+    root.fetchHistory()
   }
   function openFromHotkey() { root.open() }
   function close() { root.controller.hide() }
@@ -235,8 +236,46 @@ Panel {
     onTriggered: root.refresh()
   }
 
-  // The hero's status line: when the numbers on screen are from, and whether
-  // they are live.
+  readonly property var history: Model.withLive(Model.historyFor(root.persisted, root.market), root.barEntry)
+  readonly property var chart: Model.chartColumns(root.history)
+  readonly property var historyChange: Model.historyChange(root.history)
+  readonly property var historyRange: Model.historyRange(root.history)
+  property string historyMarket: ""
+
+  function fetchHistory() {
+    if (historyProc.running || !Model.historyStale(root.persisted, root.market, Date.now())) return
+    var url = Model.historyUrl(root.market)
+    if (!url) return
+    root.historyMarket = root.market
+    historyProc.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "15", "--max-filesize", "2000000", url]
+    historyProc.running = true
+  }
+
+  onMarketChanged: if (root.opened) root.fetchHistory()
+
+  Process {
+    id: historyProc
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var points = Model.parseHistory(text, Model.HISTORY_DAYS)
+        if (points.length) {
+          var updated = Model.withHistory(root.persisted, root.historyMarket, points, new Date().toISOString())
+          root.persisted = updated
+          stateFile.setText(JSON.stringify(updated, null, 2) + "\n")
+        }
+        // A rate picked while this request ran still needs its own, whether
+        // or not this one came back usable.
+        if (root.opened && root.historyMarket !== root.market) Qt.callLater(root.fetchHistory)
+      }
+    }
+  }
+
+  function dayLabel(fecha) {
+    // Noon, so no timezone moves the day across midnight.
+    return new Date(fecha + "T12:00:00").toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), "d MMM")
+  }
+
   readonly property string statusText: {
     if (root.rates.length === 0) return root.offline ? strings.t("offline") : strings.t("loading")
     if (root.offline) return strings.t("offline.lastRate").arg(root.updatedAt)
@@ -350,7 +389,103 @@ Panel {
 
         PanelSeparator { foreground: root.fg }
 
-        // ---- Every rate dolarapi reports ----
+        Column {
+          id: historySection
+          visible: root.chart.length >= 2
+          width: parent.width
+          spacing: Style.space(10)
+
+          readonly property int hoveredIndex: chartMouse.containsMouse
+            ? Math.max(0, Math.min(root.chart.length - 1, Math.floor(chartMouse.mouseX / historyChart.slot))) : -1
+          readonly property var hovered: hoveredIndex >= 0 ? root.chart[hoveredIndex] : null
+
+          PanelSectionHeader {
+            text: strings.t("history").arg(root.chart.length)
+            foreground: root.fg
+            fontFamily: root.fontName
+          }
+
+          Item {
+            id: historyChart
+            width: parent.width
+            implicitHeight: Style.space(36)
+
+            readonly property real slot: width / Math.max(1, root.chart.length)
+
+            Repeater {
+              model: root.chart
+
+              Item {
+                id: day
+                required property var modelData
+                required property int index
+
+                x: Math.round(index * historyChart.slot)
+                width: Math.round((index + 1) * historyChart.slot) - x - 1
+                height: historyChart.height
+
+                Rectangle {
+                  visible: historySection.hoveredIndex === day.index
+                  x: -1
+                  y: -Style.space(2)
+                  width: parent.width + 2
+                  height: parent.height + Style.space(4)
+                  radius: Style.space(2)
+                  color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.14)
+                }
+
+                Rectangle {
+                  width: parent.width
+                  height: Math.max(1, Math.round(historyChart.height * day.modelData.level))
+                  y: historyChart.height - height
+                  radius: 1
+                  color: day.index === root.chart.length - 1 ? Commons.Color.accent : root.fg
+                  opacity: day.index === root.chart.length - 1 ? 1 : 0.9
+                }
+              }
+            }
+
+            MouseArea {
+              id: chartMouse
+              anchors.fill: parent
+              hoverEnabled: true
+            }
+
+            PanelToolTip {
+              visible: historySection.hovered !== null
+              delay: 0
+              fontFamily: root.fontName
+              x: Math.max(0, Math.min(historyChart.width - width, (historySection.hoveredIndex + 0.5) * historyChart.slot - width / 2))
+              y: -height - Style.space(6)
+              text: historySection.hovered
+                ? strings.t("history.day").arg(root.dayLabel(historySection.hovered.fecha)).arg(Model.formatPesos(historySection.hovered.venta))
+                : ""
+            }
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(20)
+
+            InfoPair {
+              width: (parent.width - parent.spacing) / 2
+              label: strings.t("history.change")
+              value: Model.formatBrecha(root.historyChange)
+            }
+
+            InfoPair {
+              width: (parent.width - parent.spacing) / 2
+              label: strings.t("history.range")
+              value: root.historyRange ? Model.formatPesos(root.historyRange.low) + " – " + Model.formatPesos(root.historyRange.high) : "—"
+            }
+          }
+        }
+
+        PanelSeparator {
+          visible: historySection.visible
+          foreground: root.fg
+        }
+
         Column {
           width: parent.width
           spacing: Style.space(4)
@@ -424,6 +559,32 @@ Panel {
           }
         }
       }
+    }
+  }
+
+  component InfoPair: Row {
+    property string label: ""
+    property string value: ""
+
+    spacing: Style.space(8)
+
+    Text {
+      id: pairLabel
+      text: parent.label
+      textFormat: Text.PlainText
+      color: root.fg
+      opacity: 0.6
+      font.family: root.fontName
+      font.pixelSize: Style.font.bodySmall
+    }
+    Item { width: Math.max(0, parent.width - pairLabel.implicitWidth - pairValue.implicitWidth - parent.spacing * 2); height: 1 }
+    Text {
+      id: pairValue
+      text: parent.value
+      textFormat: Text.PlainText
+      color: root.fg
+      font.family: root.fontName
+      font.pixelSize: Style.font.bodySmall
     }
   }
 }

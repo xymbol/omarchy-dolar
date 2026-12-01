@@ -15,5 +15,9 @@
   "lastRate": "último dato %1",
   "updated": "actualizado %1",
   "rates": "Cotizaciones",
-  "brecha.value": "brecha %1"
+  "brecha.value": "brecha %1",
+  "history": "Últimos %1 días",
+  "history.day": "%1 · %2",
+  "history.change": "Variación",
+  "history.range": "Rango"
 }

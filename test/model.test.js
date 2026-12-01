@@ -135,3 +135,62 @@ test("refresh interval is floored, capped, and can be off", () => {
   assert.equal(Model.refreshInterval("nope"), 300)
   assert.equal(Model.refreshInterval(undefined), 300)
 })
+
+const history = JSON.stringify([
+  { casa: "blue", compra: 4, venta: 4, fecha: "2011-01-03" },
+  { casa: "blue", compra: 1640, venta: 1660, fecha: "2026-11-28" },
+  { casa: "blue", compra: 1675, venta: 1695, fecha: "2026-11-30" },
+  { casa: "blue", compra: 1675, venta: 1690, fecha: "2026-11-29" },
+  { casa: "blue", compra: 1660, venta: 1680, fecha: "2026-12-01" },
+  { casa: "blue", venta: null, fecha: "2026-12-02" },
+  { casa: "blue", venta: 1, fecha: "not a date" }
+])
+
+test("history keeps the last days, oldest first", () => {
+  const points = Model.parseHistory(history, 3)
+  assert.deepEqual(points.map(p => p.fecha), ["2026-11-29", "2026-11-30", "2026-12-01"])
+  assert.deepEqual(Model.parseHistory("nope"), [])
+})
+
+test("history url only takes market ids", () => {
+  assert.equal(Model.historyUrl("blue"), "https://api.argentinadatos.com/v1/cotizaciones/dolares/blue")
+  assert.equal(Model.historyUrl("../x"), "")
+})
+
+test("chart columns span the low to the high", () => {
+  const cols = Model.chartColumns(Model.parseHistory(history, 4))
+  assert.equal(cols[0].level, 0.15)
+  assert.equal(cols[2].level, 1)
+  assert.deepEqual(Model.chartColumns([{ fecha: "2026-12-01", venta: 5 }, { fecha: "2026-12-02", venta: 5 }]).map(c => c.level), [0.5, 0.5])
+})
+
+test("change and range over the month", () => {
+  const points = Model.parseHistory(history, 4)
+  assert.equal(Model.formatBrecha(Model.historyChange(points)), "+1,2 %")
+  assert.deepEqual(Model.historyRange(points), { low: 1660, high: 1695 })
+  assert.equal(Model.historyChange(points.slice(0, 1)), null)
+})
+
+test("history is cached per market and goes stale", () => {
+  const now = Date.parse("2026-12-01T20:00:00Z")
+  const points = Model.parseHistory(history)
+  let state = Model.withHistory(Model.parseState(""), "blue", points, "2026-12-01T18:00:00Z")
+  state = Model.parseState(JSON.stringify(state))
+  assert.deepEqual(Model.historyFor(state, "blue"), points)
+  assert.deepEqual(Model.historyFor(state, "oficial"), [])
+  assert.equal(Model.historyStale(state, "blue", now), false)
+  assert.equal(Model.historyStale(state, "blue", now + 7 * 3600 * 1000), true)
+  assert.equal(Model.historyStale(state, "oficial", now), true)
+})
+
+test("the live quote is the point for its own Argentine day", () => {
+  const points = Model.parseHistory(history, 4)
+  const live = { venta: 1665, fecha: "2026-12-01T19:57:00.000Z" }
+  assert.deepEqual(Model.withLive(points, live).slice(-2), [{ fecha: "2026-11-30", venta: 1695 }, { fecha: "2026-12-01", venta: 1665 }])
+  // 01:00 UTC on the 2nd is still the 1st in Buenos Aires.
+  assert.equal(Model.argentineDay("2026-12-02T01:00:00Z"), "2026-12-01")
+  assert.equal(Model.withLive(points, { venta: 1700, fecha: "2026-12-02T15:00:00Z" }).at(-1).fecha, "2026-12-02")
+  assert.equal(Model.withLive(points, { venta: 1, fecha: "2026-11-29T15:00:00Z" }), points)
+  assert.equal(Model.withLive(points, null), points)
+  assert.deepEqual(Model.withLive([], live), [])
+})

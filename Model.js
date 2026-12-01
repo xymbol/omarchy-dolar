@@ -181,7 +181,7 @@ function refreshInterval(value) {
 // `tarjeta` keep independent selections inside one file.
 
 function parseState(raw) {
-  var empty = { version: 1, selection: {}, cache: null }
+  var empty = { version: 1, selection: {}, cache: null, history: {} }
   try {
     var data = JSON.parse(String(raw || ""))
     if (!data || typeof data !== "object") return empty
@@ -194,7 +194,16 @@ function parseState(raw) {
       var rows = normalizeRates(data.cache.rates)
       if (rows.length) cache = { savedAt: String(data.cache.savedAt || "").slice(0, 40), rates: rows }
     }
-    return { version: 1, selection: clean, cache: cache }
+    var history = {}
+    if (data.history && typeof data.history === "object") {
+      for (var m in data.history) {
+        var h = data.history[m]
+        if (!/^[a-z]{1,32}$/.test(m) || !h || typeof h !== "object") continue
+        var points = normalizeHistory(h.points, HISTORY_DAYS)
+        if (points.length) history[m] = { fetchedAt: String(h.fetchedAt || "").slice(0, 40), points: points }
+      }
+    }
+    return { version: 1, selection: clean, cache: cache, history: history }
   } catch (e) {
     return empty
   }
@@ -231,6 +240,117 @@ function withSelection(persisted, declared, market) {
   return base
 }
 
+// ---- History ----------------------------------------------------------
+//
+// dolarapi only knows today. argentinadatos.com, by the same author, keeps a
+// daily close per market since 2011, which is half a megabyte a market and
+// has no date filter, so the panel asks for it only when it opens, at most
+// every few hours, and keeps the last month.
+
+var HISTORY_DAYS = 30
+var HISTORY_MAX_AGE_MS = 6 * 3600 * 1000
+
+function historyUrl(market) {
+  if (!/^[a-z]{1,32}$/.test(String(market || ""))) return ""
+  return "https://api.argentinadatos.com/v1/cotizaciones/dolares/" + market
+}
+
+function normalizeHistory(data, days) {
+  if (!Array.isArray(data)) return []
+  var byDay = {}
+  for (var i = 0; i < data.length; i++) {
+    var d = data[i]
+    if (!d || typeof d !== "object") continue
+    var fecha = String(d.fecha || "")
+    var venta = d.venta === null || d.venta === undefined ? NaN : Number(d.venta)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !isFinite(venta) || venta <= 0) continue
+    byDay[fecha] = venta
+  }
+  var keys = Object.keys(byDay).sort()
+  keys = keys.slice(Math.max(0, keys.length - (days || HISTORY_DAYS)))
+  var out = []
+  for (var k = 0; k < keys.length; k++) out.push({ fecha: keys[k], venta: byDay[keys[k]] })
+  return out
+}
+
+function parseHistory(raw, days) {
+  try {
+    return normalizeHistory(JSON.parse(String(raw || "")), days)
+  } catch (e) {
+    return []
+  }
+}
+
+function historyFor(persisted, market) {
+  var h = persisted && persisted.history ? persisted.history[market] : null
+  return h ? h.points : []
+}
+
+function historyStale(persisted, market, nowMs) {
+  var h = persisted && persisted.history ? persisted.history[market] : null
+  if (!h) return true
+  var t = Date.parse(h.fetchedAt)
+  return !isFinite(t) || nowMs - t > HISTORY_MAX_AGE_MS || t > nowMs
+}
+
+function withHistory(persisted, market, points, iso) {
+  var base = parseState(JSON.stringify(persisted || {}))
+  base.history[String(market)] = { fetchedAt: String(iso || ""), points: points || [] }
+  return base
+}
+
+// The calendar day of a timestamp in Argentina, which is UTC-3 all year.
+function argentineDay(iso) {
+  var t = Date.parse(iso)
+  if (!isFinite(t)) return ""
+  return new Date(t - 3 * 3600 * 1000).toISOString().slice(0, 10)
+}
+
+// The live quote becomes the point for its own day, so the chart ends where
+// the hero does; the two sources stamp the same day minutes or hours apart.
+// A quote older than the newest close (a stale cache) leaves the chart alone.
+function withLive(points, entry) {
+  var day = entry ? argentineDay(entry.fecha) : ""
+  if (!day || !points || !points.length || day < points[points.length - 1].fecha) return points || []
+  var out = []
+  for (var i = 0; i < points.length; i++)
+    if (points[i].fecha < day) out.push(points[i])
+  out.push({ fecha: day, venta: entry.venta })
+  return out.slice(Math.max(0, out.length - HISTORY_DAYS))
+}
+
+// One column per day, its height between the month's low and high. The low
+// keeps a sliver so every day still shows, and a flat month sits at half.
+function chartColumns(points) {
+  var lo = Infinity, hi = -Infinity
+  for (var i = 0; i < (points ? points.length : 0); i++) {
+    lo = Math.min(lo, points[i].venta)
+    hi = Math.max(hi, points[i].venta)
+  }
+  var out = []
+  for (var j = 0; j < (points ? points.length : 0); j++) {
+    var p = points[j]
+    var level = hi > lo ? 0.15 + 0.85 * (p.venta - lo) / (hi - lo) : 0.5
+    out.push({ fecha: p.fecha, venta: p.venta, level: level })
+  }
+  return out
+}
+
+function historyChange(points) {
+  if (!points || points.length < 2 || !(points[0].venta > 0)) return null
+  return (points[points.length - 1].venta / points[0].venta - 1) * 100
+}
+
+function historyRange(points) {
+  if (!points || !points.length) return null
+  var lo = Infinity, hi = -Infinity
+  for (var i = 0; i < points.length; i++) {
+    lo = Math.min(lo, points[i].venta)
+    hi = Math.max(hi, points[i].venta)
+  }
+  return { low: lo, high: hi }
+}
+
 // Next market in `order`, wrapping. Positive delta moves down the panel's list,
 // matching the direction the rows are read.
 function nextMarket(order, current, delta) {
@@ -263,6 +383,17 @@ if (typeof module !== "undefined") {
     cacheFromState: cacheFromState,
     selectedMarket: selectedMarket,
     withSelection: withSelection,
-    nextMarket: nextMarket
+    nextMarket: nextMarket,
+    HISTORY_DAYS: HISTORY_DAYS,
+    historyUrl: historyUrl,
+    parseHistory: parseHistory,
+    historyFor: historyFor,
+    historyStale: historyStale,
+    withHistory: withHistory,
+    argentineDay: argentineDay,
+    withLive: withLive,
+    chartColumns: chartColumns,
+    historyChange: historyChange,
+    historyRange: historyRange
   }
 }

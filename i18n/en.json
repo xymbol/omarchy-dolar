@@ -15,5 +15,9 @@
   "lastRate": "last rate %1",
   "updated": "updated %1",
   "rates": "Rates",
-  "brecha.value": "%1 gap"
+  "brecha.value": "%1 gap",
+  "history": "Last %1 days",
+  "history.day": "%1 · %2",
+  "history.change": "Change",
+  "history.range": "Range"
 }
