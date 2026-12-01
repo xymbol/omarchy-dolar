@@ -5,8 +5,8 @@ import qs.Commons
 import qs.Ui
 import "Model.js" as Model
 
-// Detail view and data owner. The bar pill renders `pillText`; the fetching
-// and formatting moved here out of BarWidget.qml.
+// Detail view and data owner: fetches, caches, and formats the rates. The
+// bar pill renders `pillText`.
 Panel {
   id: root
   moduleName: "io.github.xymbol.dolar"

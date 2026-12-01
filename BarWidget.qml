@@ -3,9 +3,8 @@ import qs.Commons
 import qs.Ui
 import "Model.js" as Model
 
-// The bar pill. Now that Panel.qml owns the data, this file is only a shell:
-// it hosts the panel in a Loader and republishes the handful of members the
-// bar identifies a panel by.
+// The bar pill. Panel.qml owns the data; this file hosts it in a Loader and
+// republishes the handful of members the bar identifies a panel by.
 BarWidget {
   id: root
   moduleName: "io.github.xymbol.dolar"
