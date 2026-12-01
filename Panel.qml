@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -20,7 +21,7 @@ Panel {
   property var hostWidget: null
   readonly property var barIdentity: hostWidget || root
 
-  readonly property color fg: root.bar ? root.bar.foreground : Color.foreground
+  readonly property color fg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property color fgDim: Qt.darker(fg, 1.5)
   readonly property string fontName: root.bar ? root.bar.fontFamily : Style.font.family
 
@@ -294,7 +295,7 @@ Panel {
             Text {
               text: Model.formatBrecha(root.brechaValue)
               textFormat: Text.PlainText
-              color: Color.accent
+              color: Commons.Color.accent
               font.family: root.fontName
               font.pixelSize: Style.font.title
               renderType: Text.NativeRendering
@@ -326,7 +327,7 @@ Panel {
               anchors.leftMargin: Style.space(8)
               anchors.rightMargin: Style.space(8)
               radius: Style.cornerRadius
-              color: row.underCursor ? Style.hoverFillFor(root.fg, Color.accent) : "transparent"
+              color: row.underCursor ? Style.hoverFillFor(root.fg, Commons.Color.accent) : "transparent"
             }
 
             // Declared before the labels so the text paints over the fill;
@@ -347,8 +348,8 @@ Panel {
               anchors.verticalCenter: parent.verticalCenter
               text: row.modelData.nombre
               textFormat: Text.PlainText
-              color: row.underCursor ? Style.hoverStateColor(root.fg, Color.accent)
-                                     : (row.isActive ? Color.accent : root.fgDim)
+              color: row.underCursor ? Style.hoverStateColor(root.fg, Commons.Color.accent)
+                                     : (row.isActive ? Commons.Color.accent : root.fgDim)
               font.family: root.fontName
               font.pixelSize: Style.font.body
               renderType: Text.NativeRendering
@@ -360,8 +361,8 @@ Panel {
               anchors.verticalCenter: parent.verticalCenter
               text: Model.rowValue(row.modelData)
               textFormat: Text.PlainText
-              color: row.underCursor ? Style.hoverStateColor(root.fg, Color.accent)
-                                     : (row.isActive ? Color.accent : root.fg)
+              color: row.underCursor ? Style.hoverStateColor(root.fg, Commons.Color.accent)
+                                     : (row.isActive ? Commons.Color.accent : root.fg)
               font.family: root.fontName
               font.pixelSize: Style.font.body
               renderType: Text.NativeRendering
