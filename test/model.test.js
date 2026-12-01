@@ -126,3 +126,12 @@ test("market names come from the catalogs", () => {
   }
   assert.deepEqual(Object.keys(es).sort(), Object.keys(en).sort())
 })
+
+test("refresh interval is floored, capped, and can be off", () => {
+  assert.equal(Model.refreshInterval(300), 300)
+  assert.equal(Model.refreshInterval(5), 60)
+  assert.equal(Model.refreshInterval(10 ** 9), 86400)
+  assert.equal(Model.refreshInterval(0), 0)
+  assert.equal(Model.refreshInterval("nope"), 300)
+  assert.equal(Model.refreshInterval(undefined), 300)
+})

@@ -164,6 +164,15 @@ function rowValue(entry) {
   return compra + " / " + formatPesos(entry.venta)
 }
 
+// Floored at 60 seconds so the free, keyless API is not hammered; 0 turns
+// the timer off and leaves refreshing to the panel and the middle click.
+function refreshInterval(value) {
+  var n = parseInt(value, 10)
+  if (n === 0) return 0
+  if (!isFinite(n)) return 300
+  return Math.max(60, Math.min(86400, n))
+}
+
 // ---- Persisted selection ----------------------------------------------
 //
 // The bar entry's `market` is the *declared* identity of an instance; the state
@@ -248,6 +257,7 @@ if (typeof module !== "undefined") {
     pillValue: pillValue,
     verticalLines: verticalLines,
     rowValue: rowValue,
+    refreshInterval: refreshInterval,
     parseState: parseState,
     withCache: withCache,
     cacheFromState: cacheFromState,

@@ -39,9 +39,7 @@ Panel {
   readonly property string showSide: Model.plainText(setting("showSide", "venta"))
   // Optional list restricting and reordering the panel rows.
   readonly property var visibleMarkets: setting("markets", null)
-  // Floored at 60s: dolarapi is free and unauthenticated, and the rates do not
-  // move fast enough to justify hammering it from every Omarchy bar.
-  readonly property int refreshSeconds: Math.max(60, parseInt(setting("refreshSeconds", 300), 10) || 300)
+  readonly property int refreshSeconds: Model.refreshInterval(setting("refreshSeconds", 300))
 
   // ---- Persisted selection ----
   property var persisted: ({ version: 1, selection: {} })
@@ -226,12 +224,16 @@ Panel {
   // Wi-Fi join after a resume does not leave stale numbers up until the next
   // scheduled refresh. Restarting the timer fetches at once.
   readonly property bool online: Networking.connectivity === NetworkConnectivity.Full
-  onOnlineChanged: if (online) refreshTimer.restart()
+  onOnlineChanged: if (online && refreshTimer.running) refreshTimer.restart()
+
+  // With the timer off the pill still fetches once at load, then only when
+  // the panel opens or on a middle click.
+  Component.onCompleted: if (root.refreshSeconds === 0) root.refresh()
 
   Timer {
     id: refreshTimer
-    interval: root.refreshSeconds * 1000
-    running: true
+    interval: Math.max(1, root.refreshSeconds) * 1000
+    running: root.refreshSeconds > 0
     repeat: true
     triggeredOnStart: true
     onTriggered: root.refresh()
