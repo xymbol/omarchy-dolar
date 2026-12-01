@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Adrián Mugnolo",
   "license": "MIT",
-  "description": "Cotizaciones del dólar argentino en la barra: blue, oficial, tarjeta, MEP, CCL, cripto y mayorista, con la brecha cambiaria.",
+  "description": "Argentine dollar rates in the bar: blue, official, card, MEP, CCL, crypto and wholesale, with the gap against the official rate.",
   "kinds": [
     "bar-widget"
   ],
@@ -14,7 +14,7 @@
   },
   "barWidget": {
     "displayName": "Dólar",
-    "description": "Cotización del dólar",
+    "description": "Argentine dollar rate on the bar; click for every rate and the gap",
     "category": "Info",
     "allowMultiple": true,
     "defaultSection": "right"
