@@ -70,12 +70,15 @@ function parseRates(raw) {
   }
 }
 
+// dolarapi returns seven rows; anything far past that is not its payload.
+var MAX_ROWS = 32
+
 // Shared by the network parser and the cache reader, so a tampered cache file
 // cannot inject rows the network path would have rejected.
 function normalizeRates(data) {
   if (!Array.isArray(data)) return []
   var out = []
-  for (var i = 0; i < data.length; i++) {
+  for (var i = 0; i < data.length && out.length < MAX_ROWS; i++) {
     var d = data[i]
     if (!d || typeof d !== "object") continue
     // dolarapi calls the market `casa` and the timestamp
@@ -86,13 +89,13 @@ function normalizeRates(data) {
     var venta = Number(d.venta)
     // venta is the side the pill shows by default, so a row without it is
     // useless; compra missing is survivable and renders as an em dash.
-    if (!market || !isFinite(venta)) continue
+    if (!/^[a-z]{1,32}$/.test(market) || !isFinite(venta) || findMarket(out, market)) continue
     out.push({
       market: market,
       nombre: labelForMarket(market),
       compra: isFinite(compra) ? compra : null,
       venta: venta,
-      fecha: String(d.fechaActualizacion || d.fecha || "")
+      fecha: String(d.fechaActualizacion || d.fecha || "").slice(0, 40)
     })
   }
   return out
@@ -201,11 +204,12 @@ function parseState(raw) {
     if (!data || typeof data !== "object") return empty
     var sel = (data.selection && typeof data.selection === "object") ? data.selection : {}
     var clean = {}
-    for (var k in sel) if (typeof sel[k] === "string" && sel[k]) clean[k] = sel[k]
+    for (var k in sel)
+      if (/^[a-z]{1,32}$/.test(k) && typeof sel[k] === "string" && /^[a-z]{1,32}$/.test(sel[k])) clean[k] = sel[k]
     var cache = null
     if (data.cache && typeof data.cache === "object") {
       var rows = normalizeRates(data.cache.rates)
-      if (rows.length) cache = { savedAt: String(data.cache.savedAt || ""), rates: rows }
+      if (rows.length) cache = { savedAt: String(data.cache.savedAt || "").slice(0, 40), rates: rows }
     }
     return { version: 1, selection: clean, cache: cache }
   } catch (e) {

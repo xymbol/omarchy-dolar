@@ -176,7 +176,7 @@ Panel {
 
   Process {
     id: fetchProc
-    command: ["curl", "-fsS", "--max-time", "8", "https://dolarapi.com/v1/dolares"]
+    command: ["curl", "-fsS", "--proto", "=https", "--max-time", "8", "--max-filesize", "65536", "https://dolarapi.com/v1/dolares"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
