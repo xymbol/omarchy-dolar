@@ -73,34 +73,29 @@ function parseRates(raw) {
 // Shared by the network parser and the cache reader, so a tampered cache file
 // cannot inject rows the network path would have rejected.
 function normalizeRates(data) {
-  {
-    if (!Array.isArray(data)) return []
-    var out = []
-    for (var i = 0; i < data.length; i++) {
-      var d = data[i]
-      if (!d || typeof d !== "object") continue
-      // dolarapi names this field `market`; rows read back from our own cache
-      // have already been normalised to `market`. Accept either, or the
-      // parse rejects every row.
-      var market = String(d.casa || d.market || "")
-      var compra = Number(d.compra)
-      var venta = Number(d.venta)
-      // venta is the side the pill shows by default, so a row without it is
-      // useless; compra missing is survivable and renders as an em dash.
-      if (!market || !isFinite(venta)) continue
-      out.push({
-        market: market,
-        nombre: labelForMarket(market),
-        compra: isFinite(compra) ? compra : null,
-        venta: venta,
-        // dolarapi calls it fechaActualizacion; rows read back from the cache
-        // have already been normalised to `fecha`. Accept either, or the
-        // timestamp is silently lost on every cache round-trip.
-        fecha: String(d.fechaActualizacion || d.fecha || "")
-      })
-    }
-    return out
+  if (!Array.isArray(data)) return []
+  var out = []
+  for (var i = 0; i < data.length; i++) {
+    var d = data[i]
+    if (!d || typeof d !== "object") continue
+    // dolarapi calls the market `casa` and the timestamp
+    // `fechaActualizacion`; rows read back from the cache use `market` and
+    // `fecha`. Accept either.
+    var market = String(d.casa || d.market || "")
+    var compra = Number(d.compra)
+    var venta = Number(d.venta)
+    // venta is the side the pill shows by default, so a row without it is
+    // useless; compra missing is survivable and renders as an em dash.
+    if (!market || !isFinite(venta)) continue
+    out.push({
+      market: market,
+      nombre: labelForMarket(market),
+      compra: isFinite(compra) ? compra : null,
+      venta: venta,
+      fecha: String(d.fechaActualizacion || d.fecha || "")
+    })
   }
+  return out
 }
 
 function findMarket(rateList, market) {
@@ -110,8 +105,8 @@ function findMarket(rateList, market) {
 }
 
 // `preferred` (the optional `markets` setting) both filters and orders. Without
-// it MARKET_ORDER wins, and any market dolarapi adds later lands at the end rather than
-// silently disappearing from the panel.
+// it MARKET_ORDER wins, and any market dolarapi adds later goes at the end
+// rather than silently disappearing from the panel.
 function orderRates(rateList, preferred) {
   var explicit = !!(preferred && preferred.length)
   var order = explicit ? preferred : MARKET_ORDER
