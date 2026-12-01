@@ -85,8 +85,9 @@ function normalizeRates(data) {
     // `fechaActualizacion`; rows read back from the cache use `market` and
     // `fecha`. Accept either.
     var market = String(d.casa || d.market || "")
-    var compra = Number(d.compra)
-    var venta = Number(d.venta)
+    // Number(null) is 0, which would show a missing side as a price.
+    var compra = d.compra === null || d.compra === undefined ? NaN : Number(d.compra)
+    var venta = d.venta === null || d.venta === undefined ? NaN : Number(d.venta)
     // venta is the side the pill shows by default, so a row without it is
     // useless; compra missing is survivable and renders as an em dash.
     if (!/^[a-z]{1,32}$/.test(market) || !isFinite(venta) || findMarket(out, market)) continue
@@ -160,10 +161,9 @@ function lastUpdated(rateList) {
 // "ambos" for the full "1.525 / 1.545".
 function pillValue(entry, side) {
   if (!entry) return ""
-  if (side === "ambos" && entry.compra !== null)
-    return formatPesos(entry.compra) + " / " + formatPesos(entry.venta)
-  if (side === "compra" && entry.compra !== null)
-    return formatPesos(entry.compra)
+  var compra = entry.compra === null ? "—" : formatPesos(entry.compra)
+  if (side === "ambos") return compra + " / " + formatPesos(entry.venta)
+  if (side === "compra") return compra
   return formatPesos(entry.venta)
 }
 
