@@ -28,44 +28,6 @@ bar:   ···   Blue 1.545  ···
 The interface is in Spanish, since that is what the rates are called by the
 people who check them.
 
-## Origen
-
-Este plugin nació como una demo para la primera juntada de Omarchy en Buenos
-Aires.
-
-Se eligió la cotización del dólar porque es un dato útil que la gente consulta
-seguido, y porque [dolarapi.com](https://dolarapi.com) no pide credenciales,
-así cualquiera puede instalarlo y verlo funcionando en un comando.
-
-> **Omarchy Buenos Aires Meetup 001** — 16 de septiembre de 2026, CABA.
-> Evento organizado por la comunidad. No es un evento oficial de Omarchy ni de Omacom Foundation.
-> [luma.com/j73j85lb](https://luma.com/j73j85lb)
-
-*Built as a demo for the first Omarchy meetup in Buenos Aires. The rest of this
-README is in English; the plugin's interface is in Spanish, since that is the
-language the rates are quoted in.*
-
-## Walking the build
-
-The history is seven tagged checkpoints rather than a flat import. Each one
-passes `omarchy plugin validate` and `qmllint`, and was run in a real bar
-before being tagged, so you can check one out and watch the widget gain a
-feature:
-
-| tag | what it adds |
-|---|---|
-| `v1-pill` | The smallest thing that works: ~100 lines, no panel, `curl` in a subprocess, one number in the bar. |
-| `v2-panel` | Extracts `Panel.qml`; all seven markets, the brecha, Argentine number formatting. |
-| `v3-resiliente` | Keeps the last good rates when a fetch fails, retries three times, says so honestly. |
-| `v4-etiqueta` | Labels the pill with the market name instead of a glyph, and turns on `allowMultiple`. |
-| `v5-click` | Click a row or scroll the pill to switch markets; the choice persists to a state file. |
-| `v6-teclado` | Keyboard navigation — `j`/`k`, `Enter`, `r`, `Esc`. |
-| `v7-cache` | Caches the rates so it cold-starts with numbers even offline. |
-
-```bash
-git checkout v1-pill && omarchy restart shell   # then walk forward
-```
-
 ## Install
 
 ```bash
