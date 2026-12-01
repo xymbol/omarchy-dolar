@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - name: Validate the manifest with Omarchy's own checker
+        run: |
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/omarchy-plugin-validate" \
+            https://raw.githubusercontent.com/omacom/omarchy/b7e900cedd0c98e843aba4ae3ec301172044238a/bin/omarchy-plugin-validate
+          bash "$RUNNER_TEMP/omarchy-plugin-validate" .
