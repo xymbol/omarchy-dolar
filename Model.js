@@ -169,6 +169,14 @@ function pillValue(entry, side) {
   return formatPesos(entry.venta)
 }
 
+// "ambos" does not fit a vertical bar, so it stacks venta. With no quote the
+// stack is a dash, which keeps the button there to click.
+function verticalLines(entry, side) {
+  var value = entry ? (side === "compra" ? entry.compra : entry.venta) : null
+  if (value === null || value === undefined || !isFinite(value)) return ["—"]
+  return formatPesos(Math.round(value), 0).split(".")
+}
+
 // "1.525 / 1.545" for the panel's value column, independent of `side`:
 // the panel is the detail view and always shows both sides.
 function rowValue(entry) {

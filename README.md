@@ -161,6 +161,8 @@ under, which is what lets two pills remember different rates.
 ## Behaviour
 
 - **Middle click** the pill forces a refresh. **Left click** toggles the panel.
+- On a vertical bar the pill becomes a stack of whole pesos, one line per
+  thousands group (`1` over `545`); the tooltip names the market.
 - Deleting the state file resets every pill to its configured `market`, live — no restart.
 - The last good response stays on screen when a refresh fails, so closing the
   laptop lid and reopening it somewhere else shows the previous number rather

@@ -59,6 +59,13 @@ BarWidget {
     if (panelLoader.item) panelLoader.item.closeForPopoutSwitch()
   }
 
+  readonly property var verticalLines: panelLoader.item ? Model.verticalLines(panelLoader.item.barEntry, panelLoader.item.showSide) : ["—"]
+
+  // The pill is a padded text label, so the bar's open-panel dot would
+  // otherwise span the padding too. Vertically it takes one glyph line.
+  readonly property real openPanelIndicatorWidth: button.labelWidth
+  readonly property real openPanelIndicatorHeight: Math.max(Style.space(10), Math.round(Style.bar.iconSlot * 0.55))
+
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
@@ -80,7 +87,10 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.value === "" ? root.prefix : root.prefix + " " + root.value
+    text: root.vertical ? "" : (root.value === "" ? root.prefix : root.prefix + " " + root.value)
+    labelVisible: !root.vertical
+    hasVisualContent: root.vertical || text !== ""
+    fixedHeight: root.vertical ? root.verticalLines.length * Style.bar.iconSlot : -1
     tooltipText: root.tip
 
     onPressed: function(b) {
@@ -90,5 +100,24 @@ BarWidget {
     }
 
     onWheelMoved: function(delta) { root.cycleMarket(delta) }
+
+    Column {
+      visible: root.vertical
+      anchors.fill: parent
+
+      Repeater {
+        model: root.verticalLines
+
+        OpticalGlyph {
+          required property string modelData
+          width: button.width
+          height: Style.bar.iconSlot
+          text: modelData
+          fontFamily: button.fontFamily
+          fontSize: modelData.length > 3 ? button.fontSize * 0.9 : button.fontSize
+          color: button.foreground
+        }
+      }
+    }
   }
 }
